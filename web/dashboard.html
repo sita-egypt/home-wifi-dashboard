@@ -1,0 +1,782 @@
+<!doctype html>
+<!--
+  Home Wi-Fi Dashboard. One question: "Is my Wi-Fi OK right now, and who is on it?"
+  All data arrives live from server.py (/api/live). Which sections show is decided by the features chosen in setup.
+  Problem rules: ping above 80 ms, router ping above 20 ms, packet loss above 2%, an unknown device on the network,
+  fiber RX below -25 dBm, router temperature above 70 C, CPU above 80%, memory above 85%.
+-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Wi-Fi</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#0b0b0d; --card:#141417; --soft:#1c1c20; --ink:#f3f3f5; --ink-2:#c4c4ca; --muted:#8c8c95;
+  --line:rgb(255 255 255 / .08); --line-strong:rgb(255 255 255 / .16);
+  --accent:#7b96ff; --up:#34c48b;
+  --c-down:#7b96ff; --c-up:#8fd65a; --c-ping:#f08a4b; --c-dev:#a68bfa; --c-teal:#5fd4c4; --down:#ff6b70; --warn:#f6b100; --tip:#2a3548; --live:#34c48b;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font:400 14px/1.4 Inter,system-ui,sans-serif;
+  font-feature-settings:"tnum" 1,"cv11" 1;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1680px;margin:0 auto;padding:24px 32px 40px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:20px;font-weight:600;letter-spacing:-.01em;margin-right:auto}
+.pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;
+  background:var(--card);border:1px solid var(--line);color:var(--ink-2);font-size:13px;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 0 3px rgb(52 196 139 / .15)}
+.dot.stale{background:var(--warn);box-shadow:0 0 0 3px rgb(246 177 0 / .15)}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(4,1fr)}
+.main{grid-template-columns:minmax(0,1fr);margin-top:16px}
+.lower{grid-template-columns:repeat(4,1fr);margin-top:16px}
+.nmwrap{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.edit{background:none;border:0;padding:2px;border-radius:5px;color:var(--muted);cursor:pointer;opacity:0;display:inline-grid;place-items:center}
+.edit svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+tr:hover .edit,.edit:focus-visible{opacity:1}.edit:hover{color:var(--ink);background:var(--soft)}
+.nameinput{background:var(--soft);border:1px solid rgb(123 150 255 / .5);color:var(--ink);font:inherit;font-weight:500;
+  border-radius:6px;padding:3px 8px;width:180px;outline:none}
+.lnk{color:var(--ink);font-weight:500}.lnk small{color:var(--muted);font-weight:400;margin-left:3px}
+.usage{grid-template-columns:1fr 1fr 1.4fr;margin-top:16px}
+.upair{display:flex;gap:28px;flex-wrap:wrap}
+.uv .lab{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.uv .num{font-size:28px;font-weight:600;letter-spacing:-.02em;margin-top:2px}
+.uv .num small{font-size:14px;font-weight:500;color:var(--muted);margin-left:4px}
+.uv.d .lab{color:var(--c-down)}.uv.d .num{text-shadow:0 0 18px rgb(123 150 255 / .35)}
+.uv.u .lab{color:var(--c-up)}.uv.u .num{text-shadow:0 0 18px rgb(143 214 90 / .3)}
+.uweek{display:flex;align-items:flex-end;gap:10px;height:96px;padding-top:4px}
+.uday{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;min-width:0}
+.ubars{display:flex;gap:3px;align-items:flex-end;height:100%;width:100%;justify-content:center}
+.ubars span{width:40%;max-width:14px;border-radius:4px 4px 2px 2px;min-height:2px}
+.ubars .bd{background:var(--c-down);box-shadow:0 0 10px rgb(123 150 255 / .45)}
+.ubars .bu{background:var(--c-up);box-shadow:0 0 10px rgb(143 214 90 / .4)}
+.uday .dl{font-size:11px;color:var(--muted)}.uday.today .dl{color:var(--ink)}
+@media (max-width:1100px){.usage{grid-template-columns:1fr 1fr}.usage .ucard:last-child{grid-column:1 / -1}}
+@media (max-width:560px){.uv .num{font-size:22px}.upair{gap:18px}}
+.connrow{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);margin-top:16px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:13px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;color:var(--ink);font-weight:500;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.events{max-height:236px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin:0 -6px;padding:0 6px}
+.ev{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.ev:last-child{border-bottom:0}.ev .dot2{width:8px;height:8px;border-radius:50%}
+.ev .tx{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ev .tm{color:var(--muted);font-size:12px;white-space:nowrap}
+.evfilter{display:inline-flex;gap:2px;background:var(--soft);border-radius:8px;padding:2px}
+.evfilter button{all:unset;cursor:pointer;font-size:12px;padding:3px 9px;border-radius:6px;color:var(--muted)}
+.evfilter button.on{background:var(--card);color:var(--ink)}.evfilter button:focus-visible{outline:2px solid var(--accent)}
+.sig{display:inline-flex;align-items:flex-end;gap:2px;height:14px;vertical-align:middle;margin-right:8px}
+.sig i{width:3px;border-radius:1px;background:rgb(255 255 255 / .12)}
+.sig i:nth-child(1){height:25%}.sig i:nth-child(2){height:50%}.sig i:nth-child(3){height:75%}.sig i:nth-child(4){height:100%}
+.sigtx{font-size:12px;color:var(--muted)}
+.wifirow{grid-template-columns:1fr 1fr 1.3fr;margin-top:16px}
+.wch{display:flex;align-items:flex-end;gap:4px;height:70px;margin:6px 0 4px}
+.wch .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.wch .c b{width:100%;max-width:18px;border-radius:3px 3px 1px 1px;background:rgb(255 255 255 / .14);min-height:2px}
+.wch .c.own b{background:var(--wc);box-shadow:0 0 10px var(--wc)}
+.wch .c span{font-size:10px;color:var(--muted)}.wch .c.own span{color:var(--ink)}
+.wtraffic{display:flex;gap:22px;margin-top:10px}
+.advice{margin-top:10px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;display:inline-block}
+@media (max-width:1100px){.connrow,.wifirow{grid-template-columns:1fr}}
+.usbrow{margin-top:16px}
+#usbcard{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.usbic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;flex:none;color:var(--c-teal);
+  background:color-mix(in srgb, var(--c-teal) 14%, transparent);box-shadow:0 0 18px color-mix(in srgb, var(--c-teal) 35%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c-teal) 30%, transparent)}
+.usbic svg{width:26px;height:26px;stroke:currentColor;stroke-width:1.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.usbmain{min-width:180px}.usbmain .klabel{color:var(--c-teal)}
+.usbmain .nm2{font-size:20px;font-weight:600;margin-top:2px}.usbmain .nm2 small{font-size:13px;color:var(--muted);font-weight:500;margin-left:6px}
+.usbfacts{display:flex;gap:26px;flex-wrap:wrap}
+.usbfacts .f .lab{font-size:12px;color:var(--muted)}.usbfacts .f .v{font-size:16px;font-weight:600;margin-top:2px}
+.usbsvc{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.usbsvc span{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
+.gauge{display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 16px 18px}
+.gauge .rsrc{position:absolute;top:12px;right:12px}
+.ring{position:relative;width:132px;height:132px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ring .trk{fill:none;stroke:rgb(255 255 255 / .07);stroke-width:9}
+.ring .arc{fill:none;stroke-width:9;stroke-linecap:round;transition:stroke-dasharray .6s ease,stroke .3s}
+.ring .val{position:absolute;inset:0;display:grid;place-items:center;font-size:25px;font-weight:600;letter-spacing:-.02em}
+@media (max-width:1100px){.lower{grid-template-columns:repeat(2,1fr)!important}}
+@media (max-width:560px){.ring{width:112px;height:112px}.ring .val{font-size:21px}.gauge{padding:18px 8px 14px}}
+.ring .val small{font-size:12px;font-weight:500;color:var(--muted);margin-left:2px}
+.glabel{margin-top:12px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.ring .zone{fill:none;stroke-width:3;opacity:.55;stroke-linecap:round}
+.gstatus{margin-top:8px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.gsub{margin-top:6px;font-size:12px;color:var(--muted)}
+.meter{height:6px;border-radius:999px;background:rgb(255 255 255 / .06);margin:12px 0 8px;overflow:hidden}
+.meter span{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0;position:relative}
+.card h2{font-size:13px;font-weight:500;color:var(--muted);display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.card h2 .r{margin-left:auto;font-weight:400}
+.kpi{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kpi .kbody{min-width:0}
+.klabel{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.mring{position:relative;width:66px;height:66px;flex:none}
+.mring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.mring .trk{fill:none;stroke:rgb(255 255 255 / .07);stroke-width:8}
+.mring .arc{fill:none;stroke-width:8;stroke-linecap:round;transition:stroke-dasharray .6s ease,stroke .3s}
+.mring .ic{position:absolute;inset:0;display:grid;place-items:center}
+.mring.kicon{width:52px;height:52px;border-radius:16px;background:color-mix(in srgb, var(--kc) 14%, transparent);
+  box-shadow:0 0 18px color-mix(in srgb, var(--kc) 35%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--kc) 30%, transparent)}
+.mring.kicon .ic svg{width:22px;height:22px}
+.mring .ic svg{width:20px;height:20px;transform:none;stroke:currentColor;stroke-width:1.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:560px){.kpi{display:block}.kpi .kbody{padding-right:40px}
+  .mring{position:absolute;top:12px;right:12px;width:40px;height:40px}.mring .ic svg{width:14px;height:14px}}
+.lnk.d b,.lnk.d{color:var(--c-down);text-shadow:0 0 10px rgb(123 150 255 / .45)}
+.lnk.u{color:var(--c-up);text-shadow:0 0 10px rgb(143 214 90 / .4)}
+.lnk small{color:var(--muted);text-shadow:none}
+.av{background:rgb(166 139 250 / .14)!important;color:var(--c-dev)!important;box-shadow:0 0 12px rgb(166 139 250 / .18)}
+.card h2{letter-spacing:.02em}
+.kpi .top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;font-weight:500}
+.ico{width:28px;height:28px;border-radius:8px;background:var(--soft);display:grid;place-items:center;color:var(--ink-2)}
+.ico svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.big{font-size:32px;font-weight:600;letter-spacing:-.02em;margin-top:10px;line-height:1.1}
+.big small{font-size:14px;font-weight:500;color:var(--muted);margin-left:4px;letter-spacing:0}
+.sub{margin-top:6px;font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.delta{font-weight:500}
+.delta.good{color:var(--up)} .delta.bad{color:var(--down)} .delta.flat{color:var(--ink-2)}
+.chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500}
+.chip.warn{background:rgb(246 177 0 / .16);color:var(--warn)}
+.chip.ok{background:rgb(255 255 255 / .06);color:var(--ink-2)}
+.chip.acc{background:rgb(123 150 255 / .14);color:var(--accent)}
+.card.problem{border-color:rgb(246 177 0 / .45)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);font-weight:400}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;box-shadow:0 0 6px currentColor}
+#chart{width:100%;height:240px;display:block}
+#chart text{fill:var(--muted);font-size:11px}
+.empty{height:240px;display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:0 8px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.name{color:var(--ink);font-weight:500;display:flex;align-items:center;gap:10px;overflow:hidden;text-overflow:ellipsis}
+td.num,th.num{text-align:right}
+.av{width:26px;height:26px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:600;
+  background:rgb(123 150 255 / .14);color:var(--accent)}
+tr.new .av{background:rgb(246 177 0 / .18);color:var(--warn)}
+.av svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+th.sortable button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;color:inherit;font:inherit;border-radius:4px}
+th.sortable button:hover{color:var(--ink)}th.sortable button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+th.sortable button::after{content:"";width:8px;font-size:10px;color:var(--accent)}
+th[aria-sort=ascending] button,th[aria-sort=descending] button{color:var(--ink)}
+th[aria-sort=ascending] button::after{content:"▲"}th[aria-sort=descending] button::after{content:"▼"}
+.kindsel{background:var(--soft);border:1px solid var(--line-strong);color:var(--ink);font:inherit;font-size:12px;border-radius:6px;padding:3px 4px;margin-left:6px}
+tr.new td{background:rgb(246 177 0 / .05)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted)}
+.seg{display:flex;height:10px;border-radius:999px;overflow:hidden;gap:3px;margin:6px 0 14px}
+.seg span{display:block;height:100%}
+.rows{display:grid;gap:10px}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink-2)}
+.row b{font-weight:500;color:var(--ink)}
+.sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:8px}
+.bullet{position:relative;height:28px;margin:8px 0 6px}
+.bullet .track{position:absolute;inset:9px 0;border-radius:999px;background:rgb(255 255 255 / .06)}
+.bullet .band{position:absolute;top:9px;bottom:9px;border-radius:999px;background:rgb(123 150 255 / .16)}
+.bullet .bar{position:absolute;top:11px;height:6px;left:0;border-radius:999px;background:var(--accent)}
+.bullet .tick{position:absolute;top:3px;bottom:3px;width:2px;border-radius:1px;background:var(--ink)}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.tip{position:fixed;pointer-events:none;background:var(--tip);color:var(--ink);border-radius:10px;padding:8px 12px;
+  font-size:12px;box-shadow:0 12px 32px -8px rgb(0 0 0 / .5);opacity:0;transition:opacity .12s;z-index:9;max-width:260px}
+.tip b{display:block;font-size:18px;font-weight:600}
+[data-tip]{cursor:default}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.main,.lower{grid-template-columns:1fr}}
+@media (max-width:560px){.wrap{padding:16px}.kpis{grid-template-columns:1fr 1fr;gap:10px}.big{font-size:24px}
+  .card{padding:14px}.hide-sm{display:none}td,th{padding-left:4px;padding-right:4px}
+  td.name .nm{max-width:110px;overflow:hidden;text-overflow:ellipsis}td.name .chip.acc{display:none}}
+.tbl{overflow-x:auto}
+td.name .nm{max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.livecard{margin-top:16px}.chip{white-space:nowrap}
+@media (max-width:560px){#lvmeta{display:none}}
+.lv{display:flex;flex-direction:column;margin-top:10px}.lv .big{margin-top:2px}
+.lk{font-size:12px;color:var(--muted);font-weight:500;display:flex;align-items:center;gap:6px}
+.lsw{display:inline-block;width:12px;height:3px;border-radius:2px}
+.livechart svg{width:100%;height:180px;display:block}.livechart text{fill:var(--muted);font-size:11px}
+@media (max-width:700px){.livecard{grid-template-columns:1fr}.lv{display:inline-flex;margin-right:24px}}
+[hidden],.gone{display:none!important}
+.notice{margin:-4px 0 18px;padding:12px 16px;border-radius:12px;border:1px solid rgb(246 177 0 / .45);background:rgb(246 177 0 / .08);color:var(--ink-2);font-size:13px}
+.notice b{color:var(--warn);font-weight:600}.notice a{color:var(--ink);font-weight:500}
+.foot{display:flex;gap:14px;justify-content:center;margin-top:28px;font-size:12px;color:var(--muted)}.foot a{color:var(--ink-2)}
+@media (min-width:1101px){.grid[data-n="1"]{grid-template-columns:1fr}.grid[data-n="2"]:not(.connrow){grid-template-columns:1fr 1fr}
+  .kpis[data-n="3"],.lower[data-n="3"]{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Home Wi-Fi</h1>
+    <span class="pill" id="ssid" hidden></span>
+    <span class="pill" id="updated" data-tip=""><span class="dot" id="livedot"></span><span></span></span>
+  </header>
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="grid kpis" id="kpis"></section>
+
+  <section class="card livecard" id="livecard">
+    <h2>Live traffic <span class="chip ok" id="livechip">connecting</span>
+      <span class="r legend"><span><i style="background:var(--c-down);color:var(--c-down)"></i>Download</span><span><i style="background:var(--c-up);color:var(--c-up)"></i>Upload</span><span id="lvmeta"></span></span></h2>
+    <div id="livechart" class="livechart"></div>
+  </section>
+
+  <!-- Whole-home usage: totals of the router's internet-line counters (server.py, saved per day in usage.json) -->
+  <section class="grid usage" data-feature="usage">
+    <div class="card ucard" id="u-session"><h2>This session <span class="r" id="u-since"></span></h2><div class="upair" id="u-sess"></div></div>
+    <div class="card ucard" id="u-today"><h2>Today</h2><div class="upair" id="u-day"></div></div>
+    <div class="card ucard"><h2>Last 7 days <span class="r legend"><span><i style="background:var(--c-down);color:var(--c-down)"></i>Down</span><span><i style="background:var(--c-up);color:var(--c-up)"></i>Up</span></span></h2><div id="u-week" class="uweek"></div></div>
+  </section>
+
+  <!-- Internet connection details + event log (outages, reconnects, devices joining/leaving, router alerts) -->
+  <section class="grid connrow">
+    <div class="card" id="conncard" data-feature="connection"><h2>Internet connection <span class="r" id="connchip"></span></h2><div id="conn" class="kv"></div></div>
+    <div class="card" id="evcard" data-feature="log"><h2>Activity log <span class="r evfilter" id="evfilter">
+      <button data-f="all" class="on">All</button><button data-f="net">Internet</button><button data-f="dev">Devices</button><button data-f="router">Router</button></span></h2>
+      <div id="events" class="events"></div></div>
+  </section>
+
+  <section class="grid main">
+    <div class="card" id="devcard">
+      <h2>Connected devices <span class="r" id="devcount"></span></h2>
+      <div class="tbl"><table><thead id="devhead"><tr>
+        <th class="sortable" data-sort="name"><button>Device</button></th>
+        <th class="num sortable" data-sort="down" data-tip="Wi-Fi link speed: how fast the device can download from the router right now"><button>↓ Link</button></th>
+        <th class="num sortable" data-sort="up" data-tip="Wi-Fi link speed: how fast the device can upload to the router right now"><button>↑ Link</button></th>
+        <th class="sortable" data-sort="signal" data-tip="Wi-Fi signal strength at the router. Closer to 0 dBm is stronger."><button>Signal</button></th>
+        <th class="sortable" data-sort="ip"><button>IP</button></th>
+        <th class="sortable hide-sm" data-sort="mac"><button>MAC</button></th>
+        <th class="num sortable" data-sort="band"><button>Band</button></th></tr></thead><tbody id="devrows"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- Wi-Fi bands (own channel, crowding, traffic) + automatic speed-test history -->
+  <section class="grid wifirow">
+    <div class="card" id="wifi24" data-feature="wifi"></div>
+    <div class="card" id="wifi5" data-feature="wifi"></div>
+    <div class="card" data-feature="speedtest"><h2>Speed tests <span class="r legend"><span><i style="background:var(--c-down);color:var(--c-down)"></i>Down</span><span><i style="background:var(--c-up);color:var(--c-up)"></i>Up</span></span></h2><div id="speedhist"></div></div>
+  </section>
+
+  <!-- USB storage plugged into the router (from the router's USB page, every minute) -->
+  <section class="grid usbrow" data-feature="usb"><div class="card" id="usbcard"></div></section>
+
+  <!-- Router health: live from server.py every ~15 s -->
+  <section class="grid lower" data-feature="health">
+    <div class="card gauge" id="c-fiber"><span class="rsrc chip ok">snapshot</span><div id="rfiber"></div></div>
+    <div class="card gauge" id="c-temp"><span class="rsrc chip ok">snapshot</span><div id="rtemp"></div></div>
+    <div class="card gauge" id="c-cpu"><span class="rsrc chip ok">snapshot</span><div id="rcpu"></div></div>
+    <div class="card gauge" id="c-mem"><span class="rsrc chip ok">snapshot</span><div id="rmem"></div></div>
+  </section>
+  <footer class="foot"><a href="/setup">Settings</a><span>Home Wi-Fi Dashboard</span></footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+// All speeds are shown in Mbps (megabits per second)
+const mb = v => v == null || isNaN(v) ? '—' : fmt(v, v < 10 ? 2 : 1);
+const fmt = (n, d = 1) => n == null || isNaN(n) ? '—' : Number(n).toFixed(d).replace(/\.0$/, '');
+const time = s => new Date(s).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+const dayTime = s => new Date(s).toLocaleString([], {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+const icons = {
+  down:'<path d="M8 2v10M4 8l4 4 4-4M3 14h10"/>', up:'<path d="M8 14V4M4 8l4-4 4 4M3 2h10"/>',
+  ping:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+  dev:'<rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4M8 11v3"/>'
+};
+const svg = k => `<svg viewBox="0 0 16 16">${icons[k]}</svg>`;
+
+{
+  let ROUTER_MODEL = '';
+  // KPI cards (filled in live by pollLive)
+  const kpis = [
+    {k:'down', label:'Download', val:'—', unit:'Mbps', sub:'<span class="delta flat">connecting</span>', tip:'Live internet traffic through the router, every 2 seconds.'},
+    {k:'up', label:'Upload', val:'—', unit:'Mbps', sub:'<span class="delta flat">connecting</span>', tip:'Live internet traffic through the router, every 2 seconds.'},
+    {k:'ping', label:'Ping', val:'—', unit:'ms', sub:'', feature:'quality', tip:'Live ping to the internet and to your router.'},
+    {k:'dev', label:'Devices online', val:'0', unit:'', sub:'', tip:'Devices the router lists as online, every 2 seconds. The router itself is not counted.'}
+  ];
+  const KPI_COLOR = {down: 'var(--c-down)', up: 'var(--c-up)', ping: 'var(--c-ping)', dev: 'var(--c-dev)'};
+  const MR_C = 2 * Math.PI * 27;
+  $('kpis').innerHTML = kpis.map(c => `
+    <div class="card kpi${c.problem ? ' problem' : ''}" id="kpi-${c.k}"${c.feature ? ' data-feature="' + c.feature + '"' : ''} data-tip="${c.tip}">
+      <div class="kbody"><div class="klabel" style="color:${KPI_COLOR[c.k]}">${c.label}</div>
+      <div class="big">${c.val}<small>${c.unit}</small></div>
+      <div class="sub">${c.sub}</div></div>
+      ${c.k === 'dev'
+        // a count has no "full", so the devices tile gets a glowing icon instead of a ring
+        ? `<div class="mring kicon" id="mr-dev" style="--kc:${KPI_COLOR.dev}"><span class="ic" style="color:${KPI_COLOR.dev}">${svg('dev')}</span></div>`
+        : `<div class="mring" id="mr-${c.k}"><svg viewBox="0 0 66 66"><circle class="trk" cx="33" cy="33" r="27"/>
+        <circle class="arc" cx="33" cy="33" r="27" stroke="${KPI_COLOR[c.k]}" stroke-dasharray="0 ${MR_C}" style="filter:drop-shadow(0 0 5px ${KPI_COLOR[c.k]})"/></svg>
+        <span class="ic" style="color:${KPI_COLOR[c.k]}">${svg(c.k)}</span></div>`}
+    </div>`).join('');
+  // mini ring on each top tile: download/upload = share of measured capacity, ping = 0-150 ms, devices = online / known
+  function setRing(k, frac, bad) {
+    const arc = document.querySelector(`#mr-${k} .arc`), ic = document.querySelector(`#mr-${k} .ic`), lab = document.querySelector(`#kpi-${k} .klabel`);
+    const col = bad ? 'var(--down)' : KPI_COLOR[k], f = Math.max(0, Math.min(1, frac || 0));
+    if (!arc) { // icon-only tile (devices): just recolour
+      if (ic) { ic.style.color = col; ic.parentElement.style.setProperty('--kc', col); }
+      if (lab) lab.style.color = col;
+      return;
+    }
+    arc.setAttribute('stroke-dasharray', `${(f * MR_C).toFixed(1)} ${MR_C.toFixed(1)}`);
+    arc.setAttribute('stroke', col); arc.style.filter = `drop-shadow(0 0 5px ${col})`;
+    ic.style.color = col; lab.style.color = col;
+  }
+
+  $('devrows').innerHTML = '<tr><td colspan="7" class="empty" style="height:120px">Connecting…</td></tr>';
+
+  // ---- Router health: ring gauges with good / fair / poor zones ----
+  // Thin outer band = the zones (green good, amber fair, red poor); the thick ring = the reading.
+  // A status pill under the name says it in words. A poor reading turns the ring, name and card red.
+  const RING_C = 2 * Math.PI * 50, ZONE_C = 2 * Math.PI * 60;
+  const LEVEL = {good: {txt: 'Good', col: 'var(--up)'}, fair: {txt: 'Fair', col: 'var(--warn)'}, poor: {txt: 'Poor', col: 'var(--down)'}};
+  function rate(v, zones) { const z = zones.find(z => v >= z.from && v < z.to) || zones[v < zones[0].from ? 0 : zones.length - 1]; return z; }
+  function ring(v, lo, hi, zones, color, value, unit, label, sub, tip) {
+    const frac = x => Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
+    const z = rate(v, zones), poor = z.level === 'poor', c = poor ? 'var(--down)' : color;
+    const band = zones.map(q => {
+      const f0 = frac(Math.max(q.from, lo)), f1 = frac(Math.min(q.to, hi)), gap = 0.012;
+      const len = Math.max(0, (f1 - f0 - gap)) * ZONE_C;
+      return `<circle class="zone" cx="60" cy="60" r="60" stroke="${LEVEL[q.level].col}" stroke-dasharray="${len.toFixed(1)} ${ZONE_C.toFixed(1)}"
+        stroke-dashoffset="${(-(f0 + gap / 2) * ZONE_C).toFixed(1)}"/>`;
+    }).join('');
+    return `<div class="ring" data-tip="${tip}">
+        <svg viewBox="0 0 120 120">${band}
+        <circle class="trk" cx="60" cy="60" r="50"/>
+        <circle class="arc" cx="60" cy="60" r="50" stroke="${c}" stroke-dasharray="${(frac(v) * RING_C).toFixed(1)} ${RING_C.toFixed(1)}"
+          style="filter:drop-shadow(0 0 6px ${c})"/></svg>
+        <div class="val"><span>${value}<small${unit.length > 2 ? ' style="display:block;text-align:center;margin:-2px 0 0"' : ''}>${unit}</small></span></div></div>
+      <div class="glabel" style="color:${c}">${label}</div>
+      <div class="gstatus" style="color:${LEVEL[z.level].col};background:color-mix(in srgb, ${LEVEL[z.level].col} 14%, transparent)">● ${z.say}</div>
+      <div class="gsub">${sub}</div>`;
+  }
+  // Zone rules (GPON class B+ optics; router-safe temperatures; load levels)
+  const Z_FIBER = [{from: -40, to: -26, level: 'poor', say: 'Weak signal'}, {from: -26, to: -24, level: 'fair', say: 'Fair signal'},
+                   {from: -24, to: -8, level: 'good', say: 'Good signal'}, {from: -8, to: 0, level: 'fair', say: 'Too strong'}];
+  const Z_TEMP  = [{from: -20, to: 60, level: 'good', say: 'Normal'}, {from: 60, to: 70, level: 'fair', say: 'Warm'}, {from: 70, to: 200, level: 'poor', say: 'Too hot'}];
+  const Z_CPU   = [{from: 0, to: 60, level: 'good', say: 'Normal load'}, {from: 60, to: 80, level: 'fair', say: 'Busy'}, {from: 80, to: 101, level: 'poor', say: 'Overloaded'}];
+  const Z_MEM   = [{from: 0, to: 70, level: 'good', say: 'Normal'}, {from: 70, to: 85, level: 'fair', say: 'Getting full'}, {from: 85, to: 101, level: 'poor', say: 'Almost full'}];
+  const zoneTip = zones => zones.map(z => `${LEVEL[z.level].txt}: ${z.say}`).join(' · ');
+
+  function renderRouter(R, live) {
+    if (!R) return;
+    document.querySelectorAll('.rsrc').forEach(c => { c.textContent = live ? 'live' : 'snapshot'; c.className = 'rsrc chip ' + (live ? 'acc' : 'ok'); });
+    const rx = R.rx_dbm, tx = R.tx_dbm, tref = R.tx_ref || [0.5, 5];
+    const hasOptic = rx != null; // routers without a fiber module have no fiber or module-temperature reading
+    $('c-fiber').classList.toggle('gone', !hasOptic);
+    $('c-temp').classList.toggle('gone', !hasOptic);
+    const txOk = tx >= tref[0] && tx <= tref[1];
+    $('c-fiber').classList.toggle('problem', rate(rx, Z_FIBER).level === 'poor' || !txOk);
+    $('rfiber').innerHTML = ring(rx, -30, -5, Z_FIBER, '#5fd4c4', fmt(rx, 1), 'dBm', 'Fiber signal',
+      `Sending ${fmt(tx, 2)} dBm${txOk ? '' : ' (out of range)'}`,
+      `<b>Received ${fmt(rx, 2)} dBm</b>How strong the light from your internet provider is at your router. Closer to 0 is stronger. -8 to -24 is good, -24 to -26 fair, below -26 weak (expect drops). Sending ${fmt(tx, 2)} dBm should be ${tref[0]} to ${tref[1]}.`);
+    const t = R.temp;
+    $('c-temp').classList.toggle('problem', rate(t, Z_TEMP).level === 'poor');
+    $('rtemp').innerHTML = ring(t, 0, 85, Z_TEMP, '#f08a4b', fmt(t, 0), '°C', 'Router temp',
+      [R.voltage != null ? `${fmt(R.voltage / 1000, 2)} V` : '', R.bias != null ? `bias ${fmt(R.bias, 0)} mA` : ''].filter(Boolean).join(' · '),
+      `<b>${fmt(t, 0)} °C</b>Fiber module temperature. Under 60 °C is normal, 60-70 warm, over 70 too hot (give the router air).`);
+    const model = (R.model || ROUTER_MODEL || '').replace('Huawei ', '');
+    for (const [id, card, v, zones, label, color, what] of [
+      ['rcpu', 'c-cpu', R.cpu, Z_CPU, 'CPU', '#8fd65a', 'Router processor load. Under 60% is normal, 60-80% busy, over 80% overloaded (things may lag).'],
+      ['rmem', 'c-mem', R.mem, Z_MEM, 'Memory', '#a68bfa', 'Router memory in use. Under 70% is normal, 70-85% getting full, over 85% almost full (a restart helps).']]) {
+      $(card).classList.toggle('problem', rate(v, zones).level === 'poor');
+      $(id).innerHTML = ring(v, 0, 100, zones, color, fmt(v, 0), '%', label, model, `<b>${fmt(v, 0)}%</b>${what}`);
+    }
+  }
+
+  // ---- Live router data (server.py /api/live, every 2 s) ----
+  const bandOfPort = p => /^SSID[1-4]$/.test(p) ? '2.4 GHz' : /^SSID[5-8]$/.test(p) ? '5 GHz' : /^LAN/.test(p) ? 'Wired' : '—';
+  let lastOk = 0;
+
+  function drawLive(series) {
+    const box = $('livechart');
+    if (series.length < 2) { box.innerHTML = '<div class="empty" style="height:180px">Collecting…</div>'; return; }
+    const W = 900, H = 180, L = 36, R = 8, T = 10, B = 22, n = 150;
+    const max = Math.max(1, ...series.flatMap(s => [s.rx, s.tx])) * 1.15;
+    const x = i => L + (n - series.length + i) * (W - L - R) / (n - 1);
+    const y = v => T + (H - T - B) * (1 - v / max);
+    const path = k => series.map((s, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(s[k]).toFixed(1)}`).join('');
+    const ticks = [0, .5, 1].map(f => max / 1.15 * f);
+    const last = series.length - 1;
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${fmt(t, t < 10 ? 1 : 0)}</text>`).join('')}
+      <path d="${path('rx')}L${x(last)},${H - B}L${x(0)},${H - B}Z" fill="url(#g2)"/>
+      <defs><linearGradient id="g2" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".25"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+      <path d="${path('tx')}" fill="none" stroke="var(--c-up)" stroke-width="2" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px var(--c-up))"/>
+      <circle cx="${x(last)}" cy="${y(series[last].tx)}" r="3.5" fill="var(--c-up)" style="filter:drop-shadow(0 0 5px var(--c-up))"/>
+      <path d="${path('rx')}" fill="none" stroke="var(--c-down)" stroke-width="2" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px var(--c-down))"/>
+      <circle cx="${x(last)}" cy="${y(series[last].rx)}" r="3.5" fill="var(--accent)"/>
+      <text x="${L}" y="${H - 5}">−5 min</text><text x="${W - R}" y="${H - 5}" text-anchor="end">now</text>
+    </svg>`;
+  }
+
+  // Names and device types live in known-devices.json via server.py (/api/live -> names, POST /api/rename)
+  let NAMES = {}, editing = false, lastDevs = [];
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const pencil = '<svg viewBox="0 0 16 16"><path d="M11 2.5l2.5 2.5L6 12.5 3 13l.5-3z"/></svg>';
+  const nameOf = d => NAMES[d.mac]?.name || (d.name && d.name !== '--' ? d.name : 'Unknown device');
+
+  // Device-type icons (16px, 1.3 stroke)
+  const KIND_ICONS = {
+    phone:   '<rect x="4.5" y="1.5" width="7" height="13" rx="1.5"/><path d="M7.3 12.5h1.4"/>',
+    tablet:  '<rect x="2.5" y="1.5" width="11" height="13" rx="1.5"/><path d="M7.3 12.5h1.4"/>',
+    laptop:  '<rect x="3" y="3" width="10" height="7.5" rx="1"/><path d="M1.5 13h13"/>',
+    desktop: '<rect x="1.5" y="2.5" width="13" height="8.5" rx="1"/><path d="M6 14h4M8 11v3"/>',
+    tv:      '<rect x="1.5" y="3.5" width="13" height="8.5" rx="1"/><path d="M5.5 14.5h5M6 1.5l2 2 2-2"/>',
+    console: '<rect x="1.5" y="4.5" width="13" height="7.5" rx="3.5"/><path d="M4.5 8.2h2.4M5.7 7v2.4"/><circle cx="11" cy="7.6" r=".5"/><circle cx="10" cy="9.2" r=".5"/>',
+    router:  '<rect x="1.5" y="9" width="13" height="4.5" rx="1"/><path d="M4.5 9V4M11.5 9V4"/><circle cx="4.5" cy="11.25" r=".5"/>',
+    device:  '<circle cx="8" cy="8" r="5.5"/><path d="M8 5.2v3.3"/><circle cx="8" cy="10.8" r=".5"/>'
+  };
+  const KIND_LABELS = {phone: 'Phone', tablet: 'Tablet', laptop: 'Laptop', desktop: 'Desktop', tv: 'TV / box', console: 'Console', router: 'Router', device: 'Other'};
+  const kindOf = d => {
+    const k = NAMES[d.mac]?.kind;
+    if (k && KIND_ICONS[k]) return k;
+    const os = (d.os || '') + ' ' + nameOf(d);
+    if (/android|iphone|ios|honor|nova|galaxy|redmi|pixel/i.test(os)) return 'phone';
+    if (/ipad|tab/i.test(os)) return 'tablet';
+    if (/tv|box|chromecast|roku|fire\s?stick/i.test(os)) return 'tv';
+    if (/msft|windows|pc|dell|hp|lenovo|macbook/i.test(os)) return 'laptop';
+    return 'device';
+  };
+  const kindIcon = k => `<svg viewBox="0 0 16 16">${KIND_ICONS[k] || KIND_ICONS.device}</svg>`;
+
+  // Sorting: click a header; click again to flip. Remembered per browser.
+  let sortKey = 'down', sortDir = -1;
+  try { const sv = JSON.parse(localStorage.getItem('wifiSort') || 'null'); if (sv) { sortKey = sv.k; sortDir = sv.d; } } catch (e) {}
+  const ipNum = ip => (ip || '').split('.').reduce((n, o) => n * 256 + (+o || 0), 0);
+  const sortVal = {
+    down: d => d.link_down ?? -1, up: d => d.link_up ?? -1, signal: d => d.rssi ?? -200,
+    name: d => nameOf(d).toLowerCase(), band: d => bandOfPort(d.port), ip: d => ipNum(d.ip), mac: d => d.mac
+  };
+  function sortRows(rows) {
+    const f = sortVal[sortKey] || sortVal.down;
+    return [...rows].sort((a, b) => {
+      const x = f(a), y = f(b);
+      const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y));
+      return c * sortDir || ipNum(a.ip) - ipNum(b.ip);
+    });
+  }
+  function markSortHeader() {
+    document.querySelectorAll('#devhead th.sortable').forEach(th =>
+      th.setAttribute('aria-sort', th.dataset.sort === sortKey ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'));
+  }
+  $('devhead').addEventListener('click', e => {
+    const th = e.target.closest('th.sortable');
+    if (!th) return;
+    const k = th.dataset.sort;
+    if (k === sortKey) sortDir = -sortDir;
+    else { sortKey = k; sortDir = (k === 'down' || k === 'up') ? -1 : 1; } // speeds: fastest first; text: A to Z
+    try { localStorage.setItem('wifiSort', JSON.stringify({k: sortKey, d: sortDir})); } catch (err) {}
+    markSortHeader();
+    renderLiveDevices(lastDevs);
+  });
+  markSortHeader();
+
+  function renderLiveDevices(devs) {
+    lastDevs = devs;
+    if (editing) return; // don't wipe the input while typing
+    const online = devs.filter(d => d.status !== 'Offline');
+    const isKnown = d => d.mac in NAMES;
+    const unknownLive = online.filter(d => !isKnown(d));
+    $('devcount').textContent = `${online.length} online`;
+    $('devcard').classList.toggle('problem', unknownLive.length > 0);
+    const link = (v, d, dir) => v == null ? '<span class="lnk" style="color:var(--muted)">—</span>'
+      : `<span class="lnk ${dir}" data-tip="Wi-Fi link speed${d.rssi != null ? ' · signal ' + d.rssi + ' dBm' : ''}">${fmt(v, 0)}<small>Mbps</small></span>`;
+    $('devrows').innerHTML = sortRows(online).map(d => {
+      const name = nameOf(d), k = kindOf(d);
+      return `<tr class="${isKnown(d) ? '' : 'new'}" data-mac="${esc(d.mac)}">
+        <td class="name" data-tip="${d.first_seen ? 'First seen ' + esc(dayTime(d.first_seen)) : ''}${d.online_for ? ' · online for ' + esc(d.online_for) + ' (h:mm)' : ''}"><span class="av" title="${KIND_LABELS[k]}">${kindIcon(k)}</span>
+          <span class="nmwrap"><span class="nm" title="${esc(name)}">${esc(name)}</span>
+          <button class="edit" title="Rename" aria-label="Rename ${esc(name)}">${pencil}</button></span>
+          ${d.self ? '<span class="chip acc">you</span>' : ''}${isKnown(d) ? '' : '<span class="chip warn">new</span>'}</td>
+        <td class="num">${link(d.link_down, d, 'd')}</td><td class="num">${link(d.link_up, d, 'u')}</td>
+        <td>${sigBars(d.rssi)}</td>
+        <td>${esc(d.ip) || '—'}</td><td class="mono hide-sm">${esc(d.mac)}</td>
+        <td class="num">${bandOfPort(d.port)}</td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="empty" style="height:120px">No devices online</td></tr>';
+    const kd = $('kpi-dev');
+    kd.querySelector('.big').firstChild.textContent = online.length;
+    kd.querySelector('.sub').innerHTML = unknownLive.length ? `<span class="chip warn">${unknownLive.length} new</span>` : '<span class="chip ok">all known</span>';
+    kd.classList.toggle('problem', unknownLive.length > 0);
+    const knownCount = Object.keys(NAMES).filter(m => m !== '_note' && NAMES[m]?.kind !== 'router').length;
+    setRing('dev', knownCount ? online.filter(isKnown).length / knownCount : 1, unknownLive.length > 0);
+  }
+
+  // Rename + type: click the pencil, Enter saves, Esc cancels, an empty name goes back to the router's name
+  $('devrows').addEventListener('click', e => {
+    const btn = e.target.closest('.edit');
+    if (!btn || editing) return;
+    const tr = btn.closest('tr'), mac = tr.dataset.mac, wrap = tr.querySelector('.nmwrap');
+    const dev = lastDevs.find(d => d.mac === mac) || {mac};
+    editing = true;
+    wrap.innerHTML = `<input class="nameinput" maxlength="40" placeholder="Name this device" value="${esc(nameOf(dev))}">
+      <select class="kindsel" aria-label="Device type">${Object.entries(KIND_LABELS).map(([k, l]) =>
+        `<option value="${k}"${k === kindOf(dev) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+    const inp = wrap.querySelector('input'), sel = wrap.querySelector('select');
+    inp.focus(); inp.select();
+    let done = false;
+    const finish = async save => {
+      if (done) return; done = true;
+      if (save) {
+        try {
+          const r = await fetch('/api/rename', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                body: JSON.stringify({mac, name: inp.value.trim(), kind: sel.value})});
+          const j = await r.json();
+          if (j.names) NAMES = j.names;
+        } catch (err) { /* server off: keep the old name */ }
+      }
+      editing = false;
+      renderLiveDevices(lastDevs);
+    };
+    const onKey = ev => { if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); };
+    inp.addEventListener('keydown', onKey); sel.addEventListener('keydown', onKey);
+    sel.addEventListener('change', () => inp.focus());
+    // save when focus leaves both the name box and the type menu
+    wrap.addEventListener('focusout', ev => { if (!wrap.contains(ev.relatedTarget)) setTimeout(() => { if (!wrap.contains(document.activeElement)) finish(true); }, 0); });
+  });
+
+  // ---- Whole-home usage totals ----
+  const bytes = n => { if (n == null) return ['—', '']; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0, v = n;
+    while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; } return [v >= 100 || i === 0 ? v.toFixed(0) : v.toFixed(v >= 10 ? 1 : 2), u[i]]; };
+  const pair = (down, up) => {
+    const [dv, du] = bytes(down), [uv, uu] = bytes(up);
+    return `<div class="uv d"><div class="lab">↓ Downloaded</div><div class="num">${dv}<small>${du}</small></div></div>
+            <div class="uv u"><div class="lab">↑ Uploaded</div><div class="num">${uv}<small>${uu}</small></div></div>`;
+  };
+  function renderUsage(U) {
+    if (!U) return;
+    $('u-sess').innerHTML = pair(U.session.down, U.session.up);
+    $('u-since').textContent = 'since ' + time(U.session.since);
+    $('u-session').dataset.tip = `Everything the whole home downloaded and uploaded since the server started (${dayTime(U.session.since)}).`;
+    $('u-day').innerHTML = pair(U.today.down, U.today.up);
+    $('u-today').dataset.tip = 'Whole home, today. Saved in usage.json, so it survives restarts; traffic while the server was off is added when it starts again (unless the router restarted).';
+    const days = U.days || [], max = Math.max(1, ...days.map(d => Math.max(d.down, d.up)));
+    const todayKey = new Date().toLocaleDateString('en-CA');
+    $('u-week').innerHTML = days.length ? days.map(d => {
+      const [dv, du] = bytes(d.down), [uv, uu] = bytes(d.up);
+      const lbl = new Date(d.date + 'T12:00').toLocaleDateString([], {weekday: 'short'});
+      return `<div class="uday${d.date === todayKey ? ' today' : ''}" data-tip="<b>${dv} ${du} down</b>${d.date} · ${uv} ${uu} up">
+        <div class="ubars"><span class="bd" style="height:${d.down / max * 100}%"></span><span class="bu" style="height:${d.up / max * 100}%"></span></div>
+        <div class="dl">${lbl}</div></div>`;
+    }).join('') : '<div class="empty" style="height:96px;width:100%">Collecting…</div>';
+  }
+
+  // ---- Signal bars: 4 = excellent (>-55), 3 = good (>-67), 2 = fair (>-75), 1 = weak ----
+  function sigBars(r) {
+    if (r == null) return '<span class="sigtx">—</span>';
+    const n = r > -55 ? 4 : r > -67 ? 3 : r > -75 ? 2 : 1, col = ['var(--down)', 'var(--warn)', 'var(--c-up)', 'var(--c-up)'][n - 1];
+    const word = ['Weak', 'Fair', 'Good', 'Excellent'][n - 1];
+    return `<span data-tip="<b>${r} dBm · ${word}</b>${n === 1 ? 'Too far from the router or behind walls; expect slow, dropping Wi-Fi.' : 'Signal at the router from this device.'}">
+      <span class="sig">${[1, 2, 3, 4].map(i => `<i style="${i <= n ? `background:${col};box-shadow:0 0 6px ${col}` : ''}"></i>`).join('')}</span><span class="sigtx">${r} dBm</span></span>`;
+  }
+
+  // ---- Connection card, activity log, Wi-Fi bands, speed history ----
+  const dur = s => s == null ? '—' : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h`;
+  const EV_COL = {bad: 'var(--down)', warn: 'var(--warn)', good: 'var(--up)', info: 'var(--muted)'};
+  const EV_GROUP = {outage: 'net', loss: 'net', reconnect: 'net', join: 'dev', leave: 'dev', router: 'router', info: 'router'};
+  let evFilter = 'all', lastEvents = [];
+  $('evfilter').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    evFilter = b.dataset.f; document.querySelectorAll('#evfilter button').forEach(x => x.classList.toggle('on', x === b));
+    drawEvents();
+  });
+  function drawEvents() {
+    const list = lastEvents.filter(e => evFilter === 'all' || EV_GROUP[e.kind] === evFilter);
+    $('events').innerHTML = list.length ? list.map(e => {
+      const d = new Date(e.t), today = d.toDateString() === new Date().toDateString();
+      return `<div class="ev"><span class="dot2" style="background:${EV_COL[e.level]};box-shadow:0 0 6px ${EV_COL[e.level]}"></span>
+        <span class="tx" title="${esc(e.text)}">${esc(e.text)}</span>
+        <span class="tm">${today ? '' : d.toLocaleDateString([], {day: 'numeric', month: 'short'}) + ' '}${d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span></div>`;
+    }).join('') : '<div class="empty" style="height:120px">Nothing yet</div>';
+  }
+  function bandCard(id, b, ch, label, color) {
+    $(id).classList.toggle('gone', !b);
+    if (!b) return;
+    const own = ch && ch.current, cnt = ch ? ch.per_channel : {};
+    const chans = label === '2.4' ? [1,2,3,4,5,6,7,8,9,10,11,12,13] : [...new Set([36, 40, 44, 48, ...Object.keys(cnt).map(Number), own].filter(Boolean))].sort((a, b) => a - b);
+    const mx = Math.max(1, ...chans.map(c => cnt[c] || 0));
+    // Only networks strong enough to interfere (>= -80 dBm) on or overlapping your channel count; faint ones are ignored.
+    const reach = label === '2.4' ? 4 : 0;
+    const loud = ch ? (ch.neighbors || []).filter(n => n.rssi != null && n.rssi >= -80 && Math.abs(n.channel - own) <= reach) : [];
+    const faint = ch ? (ch.neighbors || []).filter(n => n.channel === own && (n.rssi == null || n.rssi < -80)).length : 0;
+    const crowd = !ch ? null : ch.suggest ? null
+      : loud.length === 0 ? ['good', `Clear channel${faint ? ` · ${faint} faint network${faint > 1 ? 's' : ''}` : ''}`]
+      : ch.best === own ? ['fair', `Best channel here · ${loud.length} nearby overlap${loud.length > 1 ? '' : 's'}`]
+      : loud.length <= 2 ? ['fair', `${loud.length} nearby network${loud.length > 1 ? 's' : ''} overlap`]
+      : ['poor', `${loud.length} strong networks overlap`];
+    const adv = ch && ch.suggest ? `<span class="advice" style="color:var(--warn);background:rgb(246 177 0 / .14)">Try channel ${ch.best}${ch.auto ? ' (set by Auto)' : ''}</span>`
+      : crowd ? `<span class="advice" style="color:${LEVEL[crowd[0]].col};background:color-mix(in srgb, ${LEVEL[crowd[0]].col} 14%, transparent)">● ${crowd[1]}</span>` : '';
+    const [sd, sdu] = bytes(b.session?.down), [su, suu] = bytes(b.session?.up);
+    $(id).style.setProperty('--wc', color);
+    $(id).innerHTML = `<h2><span style="color:${color};font-weight:600;letter-spacing:.06em">${label} GHZ</span> · ${esc(b.ssid || '')}
+        <span class="r">channel ${b.channel ?? '—'}${b.auto ? ' · auto' : ''}</span></h2>
+      <div class="wch" data-tip="Wi-Fi networks nearby per channel (${ch ? ch.count : '—'} seen). Your channel glows. Fewer neighbours on your channel = less interference.">
+        ${chans.map(c => `<div class="c${c === own ? ' own' : ''}"><b style="height:${(cnt[c] || 0) / mx * 100}%"></b><span>${c}</span></div>`).join('')}</div>
+      ${adv}
+      <div class="wtraffic">
+        <div class="uv d"><div class="lab">↓ Now</div><div class="num" style="font-size:20px">${fmt(b.down_mbps, 1)}<small>Mbps</small></div></div>
+        <div class="uv u"><div class="lab">↑ Now</div><div class="num" style="font-size:20px">${fmt(b.up_mbps, 1)}<small>Mbps</small></div></div>
+        <div class="uv" data-tip="Traffic on this band since the server started (includes traffic between your own devices)."><div class="lab" style="color:var(--muted)">Session</div>
+          <div class="num" style="font-size:15px;margin-top:5px">↓ ${sd} ${sdu} · ↑ ${su} ${suu}</div></div>
+      </div>`;
+  }
+  function drawSpeedHistory(h) {
+    const box = $('speedhist'), pts = (h || []).filter(x => x.down != null);
+    if (pts.length < 2) { box.innerHTML = '<div class="empty" style="height:150px">Collecting… a test runs every 30 min</div>'; return; }
+    const W = 520, H = 150, L = 30, R = 6, T = 8, B = 20, max = Math.max(...pts.flatMap(p => [p.down, p.up || 0])) * 1.15;
+    const x = i => L + i * (W - L - R) / (pts.length - 1), y = v => T + (H - T - B) * (1 - v / max);
+    const line = k => pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k] || 0).toFixed(1)}`).join('');
+    const ticks = [0, .5, 1].map(f => max / 1.15 * f);
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:150px;display:block">
+      ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" style="fill:var(--muted);font-size:10px">${fmt(t, 0)}</text>`).join('')}
+      <path d="${line('up')}" fill="none" stroke="var(--c-up)" stroke-width="2" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px var(--c-up))"/>
+      <path d="${line('down')}" fill="none" stroke="var(--c-down)" stroke-width="2" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px var(--c-down))"/>
+      ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.down)}" r="2.5" fill="var(--c-down)"/>`).join('')}
+      <text x="${L}" y="${H - 4}" style="fill:var(--muted);font-size:10px">${dayTime(pts[0].t)}</text>
+      <text x="${W - R}" y="${H - 4}" text-anchor="end" style="fill:var(--muted);font-size:10px">${dayTime(pts[pts.length - 1].t)}</text>
+      ${pts.map((p, i) => `<rect x="${x(i) - (W - L - R) / pts.length / 2}" y="0" width="${(W - L - R) / pts.length}" height="${H}" fill="transparent"
+        data-tip="<b>${fmt(p.down, 1)} Mbps down</b>${dayTime(p.t)} · ${fmt(p.up, 1)} Mbps up${p.ping != null ? ' · ping ' + fmt(p.ping, 0) + ' ms' : ''}"/>`).join('')}
+    </svg>`;
+  }
+  function renderExtras(L) {
+    const c = L.conn;
+    if (c) {
+      const ok = c.status === 'Connected' && !L.internet_down;
+      $('conncard').classList.toggle('problem', !ok);
+      $('connchip').innerHTML = `<span class="chip" style="color:${ok ? 'var(--up)' : 'var(--down)'};background:color-mix(in srgb, ${ok ? 'var(--up)' : 'var(--down)'} 14%, transparent)">● ${ok ? 'Connected' : (L.internet_down ? 'No internet' : esc(c.status))}</span>`;
+      const R = L.router || {};
+      const rows = [
+        ['Connected for', dur(c.uptime), 'Time since the internet line last connected. A short time means it dropped and reconnected recently.'],
+        ['Public IP', esc(c.ip), 'Your address on the internet. Many providers give you a new one each time the line reconnects.'],
+        ['Gateway', esc(c.gateway), "Your provider's side of the connection."],
+        ['DNS', esc((c.dns || []).join(', ')), 'Servers that turn names like google.com into addresses.'],
+        ['IPv6', esc(c.ipv6 || '—'), 'The newer internet protocol. "Connecting" means your provider has not given you an IPv6 address; IPv4 works normally.'],
+        ['Active connections', R.nat != null ? `${R.nat.toLocaleString()} of ${R.nat_max.toLocaleString()}` : '—', 'Open connections through the router right now (NAT sessions).'],
+        ['Provider equipment', esc(c.exchange || '—'), 'The name of the provider equipment your line connects to.'],
+      ];
+      $('conn').innerHTML = rows.map(([k, v, t]) => `<dt data-tip="${t}">${k}</dt><dd title="${v}">${v}</dd>`).join('');
+    }
+    lastEvents = L.events || [];
+    drawEvents();
+    const B = L.bands || {}, CH = L.channels || {};
+    bandCard('wifi24', B['2.4'], CH['2.4'], '2.4', 'var(--c-teal)');
+    bandCard('wifi5', B['5'], CH['5'], '5', 'var(--c-dev)');
+    drawSpeedHistory(L.speed_history);
+  }
+
+  // ---- USB storage card ----
+  const USB_IC = '<svg viewBox="0 0 24 24"><path d="M12 2v14"/><path d="M8.5 5.5 12 2l3.5 3.5"/><circle cx="12" cy="19" r="2.5"/><path d="M12 12l-4.5-2.5V7"/><rect x="6" y="5" width="3" height="2.2" rx=".4"/><path d="M12 14l4.5-2.5V9"/><circle cx="16.5" cy="8" r="1.2"/></svg>';
+  function renderUsb(U) {
+    const box = $('usbcard');
+    if (!U) { box.innerHTML = `<span class="usbic">${USB_IC}</span><div class="usbmain"><div class="klabel">USB storage</div><div class="nm2" style="color:var(--muted)">Checking…</div></div>`; return; }
+    const svc = U.services || {}, d = (U.drives || [])[0];
+    const pill = (on, label, tip) => `<span data-tip="${tip}" style="color:${on ? 'var(--up)' : 'var(--muted)'};background:${on ? 'color-mix(in srgb, var(--up) 14%, transparent)' : 'var(--soft)'}">● ${label} ${on ? 'on' : 'off'}</span>`;
+    const services = `<div class="usbsvc">
+      ${pill(svc.ftp?.on, 'FTP sharing', `Lets devices on your Wi-Fi open the drive's files over FTP${svc.ftp ? ' (port ' + svc.ftp.port + ')' : ''}. Turn on in the router: Advanced → Application → USB.`)}
+      ${pill(svc.sftp?.on, 'SFTP', `Secure file transfer${svc.sftp ? ' on port ' + svc.sftp.port : ''}${svc.sftp?.wan ? ' — also open to the internet' : ''}.`)}
+      ${pill(svc.dlna?.on, 'Media server', 'DLNA: lets smart TVs and media boxes play videos, music and photos from the drive.')}</div>`;
+    if (!d) {
+      box.innerHTML = `<span class="usbic" style="opacity:.5">${USB_IC}</span><div class="usbmain"><div class="klabel">USB storage</div><div class="nm2" style="color:var(--muted)">No drive connected</div></div>${services}`;
+      return;
+    }
+    box.innerHTML = `<span class="usbic">${USB_IC}</span>
+      <div class="usbmain"><div class="klabel">USB storage</div><div class="nm2">${esc(d.name)} drive<small>${esc(d.id)}</small></div></div>
+      <div class="usbfacts">
+        <div class="f"><div class="lab">Status</div><div class="v" style="color:var(--up)">● Connected</div></div>
+        <div class="f"><div class="lab">Size</div><div class="v">${esc(d.size || '—')}</div></div>
+        <div class="f"><div class="lab">Format</div><div class="v">${esc(d.fs)}</div></div>
+        <div class="f" data-tip="The router doesn't report free space while no sharing service is on. With FTP sharing on, the dashboard could read it."><div class="lab">Free space</div><div class="v" style="color:var(--muted)">—</div></div>
+      </div>${services}`;
+  }
+
+  // ---- which sections show: chosen in setup, sent with every /api/live ----
+  let F = {};
+  function layoutRows() {
+    document.querySelectorAll('section.grid').forEach(sec => {
+      const cards = [...sec.children].filter(c => !c.hidden && !c.classList.contains('gone'));
+      if (!sec.hasAttribute('data-feature')) sec.hidden = cards.length === 0; // feature-gated sections are hidden by applyFeatures
+      sec.dataset.n = cards.length;
+    });
+  }
+  function applyFeatures(f) {
+    F = f || F;
+    document.querySelectorAll('[data-feature]').forEach(el => { el.hidden = !F[el.dataset.feature]; });
+    layoutRows();
+  }
+  function showNotice(html) { const n = $('notice'); n.hidden = !html; n.innerHTML = html || ''; }
+
+  async function pollLive() {
+    try {
+      const r = await fetch('/api/live', {cache: 'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const L = await r.json();
+      if (L.configured === false) { location.href = '/setup'; return; }
+      ROUTER_MODEL = L.router_model || ROUTER_MODEL;
+      applyFeatures(L.features);
+      const S = L.series || [];
+      for (const [k, key] of [['down', 'rx'], ['up', 'tx']]) {
+        const tile = $('kpi-' + k), v = L[key + '_mbps'], vals = S.map(s => s[key]);
+        tile.querySelector('.big').firstChild.textContent = mb(v);
+        // capacity = the latest automatic speed test (only when that feature is on); otherwise compare with the last 5 minutes
+        const cap = F.speedtest ? L['cap_' + k] : null, b = s => `<b style="font-weight:500;color:var(--ink-2)">${s}</b>`;
+        const avg = vals.length ? mb(vals.reduce((a, c) => a + c, 0) / vals.length) : '\u2014';
+        const ref = cap || (vals.length ? Math.max(...vals) : 0);
+        tile.querySelector('.sub').innerHTML = F.speedtest ? `avg ${b(avg)} \u00b7 capacity ${b(mb(cap))}` : `avg ${b(avg)} \u00b7 last 5 min`;
+        setRing(k, ref ? (v || 0) / ref : 0, false);
+        tile.dataset.tip = 'Live internet traffic through the router in Mbps, every 2 seconds. Avg = the last 5 minutes. '
+          + (F.speedtest ? `Capacity = your line speed from the automatic speed test${L.cap_time ? ' at ' + dayTime(L.cap_time) : ''}, re-run every ${L.speedtest_minutes} min; the ring shows how much of it is in use.${L.cap_error ? ' Last test failed: ' + L.cap_error : ''}`
+                         : 'The ring compares now with the busiest moment of the last 5 minutes.');
+      }
+      $('lvmeta').textContent = L.router_ms != null ? `router ${L.router_ms} ms` : '';
+      // Ping tile (feature: quality): flagged above 80 ms (internet) or 20 ms (router)
+      if ('ping_net' in L) {
+        const tile = $('kpi-ping');
+        const bad = (L.ping_net ?? 999) > 80 || (L.ping_router ?? 0) > 20;
+        tile.querySelector('.big').firstChild.textContent = L.ping_net == null ? '\u2014' : L.ping_net;
+        setRing('ping', (L.ping_net ?? 0) / 150, bad);
+        tile.classList.toggle('problem', bad);
+        tile.querySelector('.sub').innerHTML = `<span class="${(L.ping_router ?? 0) > 20 ? 'chip warn' : ''}">router ${L.ping_router ?? '\u2014'} ms</span>`
+          + (L.ping_loss != null ? ` \u00b7 <span style="${L.ping_loss >= 2 ? 'color:var(--warn)' : ''}">loss ${fmt(L.ping_loss, 1)}%</span>` : '')
+          + (L.ping_jitter != null ? ` \u00b7 jitter ${fmt(L.ping_jitter, 0)} ms` : '');
+        tile.dataset.tip = 'Live ping to the internet (Cloudflare 1.1.1.1) and to your router every 2 seconds. Loss = pings lost in the last 5 min (above 2% is noticeable in calls and games). Jitter = how much ping jumps around (under 10 ms is smooth).';
+      }
+      const chip = $('livechip');
+      chip.className = 'chip ' + (L.ok ? 'acc' : 'warn');
+      chip.textContent = L.ok ? 'live \u00b7 2s' : 'router offline';
+      chip.dataset.tip = L.ok ? `Polled ${time(L.updated)}` : (L.error || 'No data');
+      $('livecard').classList.toggle('problem', !L.ok);
+      drawLive(L.series || []);
+      if (L.names) NAMES = L.names;
+      renderUsage(L.usage);
+      renderExtras(L);
+      renderUsb(L.usb);
+      if (L.router) renderRouter(L.router, true);
+      if (L.ok || (L.devices || []).length) renderLiveDevices(L.devices || []);
+      const bs = L.bands || {}, ssids = ['2.4', '5'].filter(k => bs[k] && bs[k].ssid).map(k => bs[k].ssid);
+      $('ssid').hidden = !ssids.length; $('ssid').textContent = ssids.join(' \u00b7 ');
+      $('livedot').classList.toggle('stale', !L.ok);
+      $('updated').lastElementChild.textContent = L.ok ? `Live \u00b7 ${time(L.updated)}` : 'Router offline';
+      showNotice(L.ok || !L.error ? '' : `<b>Can't read the router.</b> ${esc(L.error)} <a href="/setup">Open settings</a>`);
+      layoutRows();
+    } catch (e) {
+      const chip = $('livechip');
+      chip.className = 'chip warn'; chip.textContent = 'server off';
+      chip.dataset.tip = 'The dashboard server is not running.';
+      $('livecard').classList.add('problem');
+      showNotice("<b>The dashboard server isn't running.</b> Start it again with the <i>Start Dashboard</i> shortcut, then reload this page.");
+    }
+  }
+  pollLive();
+  setInterval(pollLive, 2000);
+
+  // Tooltip
+  const tip = $('tip');
+  document.addEventListener('mousemove', e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t || !t.dataset.tip) { tip.style.opacity = 0; return; }
+    tip.innerHTML = t.dataset.tip; tip.style.opacity = 1;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+  });
+}
+</script>
+</body>
+</html>

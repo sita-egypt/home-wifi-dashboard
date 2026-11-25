@@ -1,0 +1,8 @@
+# Everything the dashboard learns about YOUR network lives in data/ and must never be committed or shared
+data/
+dist/
+__pycache__/
+*.pyc
+*.tmp
+.vscode/
+.idea/

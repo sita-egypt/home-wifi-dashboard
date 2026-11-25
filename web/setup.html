@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup - Home Wi-Fi Dashboard</title>
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+:root{
+  --page:#0b0b0d; --card:#141417; --soft:#1c1c20; --ink:#f3f3f5; --ink-2:#c4c4ca; --muted:#8c8c95;
+  --line:rgb(255 255 255 / .08); --line-strong:rgb(255 255 255 / .16);
+  --accent:#7b96ff; --up:#34c48b; --down:#ff6b70; --warn:#f6b100; --c-up:#8fd65a; --c-dev:#a68bfa; --c-teal:#5fd4c4; --c-ping:#f08a4b;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--page);color:var(--ink);font:400 15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+.wrap{max-width:760px;margin:0 auto;padding:32px 20px 56px}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:26px}
+.top img{width:44px;height:44px;border-radius:12px}
+.top h1{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.top small{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:1px}
+.steps{display:flex;gap:8px;list-style:none;padding:0;margin:0 0 22px}
+.steps li{flex:1;height:34px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted);
+  background:var(--card);border:1px solid var(--line)}
+.steps li b{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--soft)}
+.steps li.on{color:var(--ink);border-color:rgb(123 150 255 / .5);box-shadow:0 0 18px rgb(123 150 255 / .18)}
+.steps li.on b{background:var(--accent);color:#0b0b0d}
+.steps li.done{color:var(--ink-2)}.steps li.done b{background:var(--up);color:#0b0b0d}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 28px}
+h2{font-size:22px;font-weight:600;letter-spacing:-.02em;margin-bottom:8px}
+.lead{color:var(--ink-2);margin-bottom:18px}
+.facts{list-style:none;padding:0;display:grid;gap:12px;margin:18px 0 6px}
+.facts li{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;font-size:14px;color:var(--ink-2)}
+.facts li b{color:var(--ink);font-weight:600}
+.facts .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px;
+  background:color-mix(in srgb, var(--c) 14%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent)}
+.note{margin-top:16px;padding:12px 14px;border-radius:12px;font-size:13px;color:var(--ink-2);background:var(--soft)}
+label.fld{display:block;margin-bottom:16px}
+label.fld>span{display:block;font-size:13px;font-weight:500;color:var(--ink-2);margin-bottom:6px}
+label.fld small{display:block;color:var(--muted);font-size:12px;margin-top:5px}
+input[type=text],input[type=password],select{width:100%;height:42px;border-radius:10px;border:1px solid var(--line-strong);background:var(--soft);color:var(--ink);
+  font:inherit;padding:0 12px;outline:none}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgb(123 150 255 / .18)}
+.pw{position:relative}.pw button{position:absolute;right:6px;top:6px;height:30px;padding:0 10px;font-size:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btn{height:42px;padding:0 20px;border-radius:10px;border:1px solid var(--line-strong);background:var(--soft);color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
+.btn:hover{border-color:var(--ink-2)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#0b0b0d;box-shadow:0 0 22px rgb(123 150 255 / .35)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn.small{height:30px;padding:0 10px;font-size:12px}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px}
+.nav .grow{flex:1}
+.result{margin-top:4px;padding:14px 16px;border-radius:12px;font-size:14px;border:1px solid var(--line);background:var(--soft)}
+.result.ok{border-color:rgb(52 196 139 / .5);background:rgb(52 196 139 / .08)}
+.result.bad{border-color:rgb(255 107 112 / .5);background:rgb(255 107 112 / .08)}
+.result b{font-weight:600}.result ul{margin:8px 0 0 18px;color:var(--ink-2);font-size:13px}
+.result .acts{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.grp{margin:20px 0 8px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.feat{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--soft);margin-bottom:10px;cursor:pointer}
+.feat:hover{border-color:var(--line-strong)}
+.feat input{position:absolute;opacity:0;pointer-events:none}
+.feat .sw{width:44px;height:26px;border-radius:999px;background:rgb(255 255 255 / .12);position:relative;transition:.15s;margin-top:2px}
+.feat .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+.feat input:checked + .sw{background:var(--accent);box-shadow:0 0 14px rgb(123 150 255 / .5)}
+.feat input:checked + .sw::after{left:21px}
+.feat input:focus-visible + .sw{outline:2px solid var(--accent);outline-offset:2px}
+.feat.locked{cursor:default}.feat.locked .sw{opacity:.6}
+.feat.off{opacity:.55;cursor:not-allowed}
+.feat b{display:block;font-weight:600;font-size:15px}
+.feat .fd{display:block;color:var(--ink-2);font-size:13px;margin-top:2px}
+.feat .fn{display:block;color:var(--muted);font-size:12px;margin-top:6px}
+.feat .why{display:block;color:var(--warn);font-size:12px;margin-top:6px}
+.feat select{height:34px;margin-top:8px;width:auto;font-size:13px}
+.quick{display:flex;gap:8px;margin:4px 0 0}
+.sum{display:grid;gap:8px;margin:14px 0 18px;padding:14px 16px;background:var(--soft);border-radius:12px;font-size:14px}
+.sum div{display:flex;justify-content:space-between;gap:12px;color:var(--ink-2)}.sum b{color:var(--ink);font-weight:500;text-align:right}
+.chk{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;margin-bottom:12px;cursor:pointer}
+.chk input{width:18px;height:18px;margin-top:3px;accent-color:var(--accent)}
+.chk span b{display:block;font-weight:600}.chk span small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.tiny{font-size:12px;color:var(--muted);margin-top:14px;text-align:center}
+@media (max-width:560px){.card{padding:20px 18px}.row2{grid-template-columns:1fr}.steps li span{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="icon.png" alt=""><div><h1>Home Wi-Fi Dashboard</h1><small id="sub">Setup</small></div></div>
+  <ol class="steps" id="steps">
+    <li><b>1</b><span>Welcome</span></li><li><b>2</b><span>Your router</span></li><li><b>3</b><span>Features</span></li><li><b>4</b><span>Finish</span></li>
+  </ol>
+
+  <!-- 1. Welcome -->
+  <section class="card step" id="s1">
+    <h2>Let's connect to your router</h2>
+    <p class="lead">This dashboard reads your router's own admin pages and turns them into a live view: your internet speed, who is connected, how healthy the connection is. It takes about two minutes to set up.</p>
+    <ul class="facts">
+      <li><span class="ic" style="--c:var(--accent)">&#128274;</span><span><b>Your password stays on this PC.</b> It is saved encrypted (for your Windows account only) and is only ever sent to your router.</span></li>
+      <li><span class="ic" style="--c:var(--up)">&#128065;</span><span><b>Nothing is sent to anyone else,</b> apart from two things you can switch off later: small pings to Cloudflare and Google (connection quality) and speed tests to Cloudflare (off unless you choose them).</span></li>
+      <li><span class="ic" style="--c:var(--c-dev)">&#128187;</span><span><b>It only runs on this PC.</b> The dashboard is not reachable from other devices or from the internet.</span></li>
+    </ul>
+    <div class="note" id="needs"><b>You will need</b> the router's admin password. It is often printed on a sticker on the router, or it is the one you chose when it was installed. Be connected to this router's network (Wi-Fi or cable).
+      <br><br><b>Which routers work?</b> Huawei HG8145-family fiber routers (built and tested on the HG8145V5). The next step tells you straight away if yours can't be read.</div>
+    <div class="nav"><span class="tiny" style="margin:0">Just looking? Run <code>python server.py --demo</code> for a demo with a pretend router.</span><button class="btn primary" id="go1">Get started</button></div>
+  </section>
+
+  <!-- 2. Router -->
+  <section class="card step" id="s2" hidden>
+    <h2>Your router</h2>
+    <p class="lead">Enter the same address and login you would use to open your router's admin page in a browser.</p>
+    <label class="fld"><span>Router address</span><input type="text" id="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.1">
+      <small id="urlhint"></small></label>
+    <div class="row2">
+      <label class="fld"><span>Username</span><input type="text" id="user" autocomplete="off" spellcheck="false" placeholder="admin"></label>
+      <label class="fld"><span>Password</span><div class="pw"><input type="password" id="pw" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="showpw" aria-label="Show password">Show</button></div>
+        <small id="pwhint"></small></label>
+    </div>
+    <div class="result" id="res" aria-live="polite" hidden></div>
+    <div class="note" style="margin-top:14px">Careful: most routers lock you out for a few minutes after several wrong passwords, so this test only tries once. If it fails, check the details before trying again.</div>
+    <div class="nav"><button class="btn" id="back2">Back</button><span class="grow"></span><button class="btn" id="test">Test connection</button><button class="btn primary" id="go2" disabled>Next</button></div>
+  </section>
+
+  <!-- 3. Features -->
+  <section class="card step" id="s3" hidden>
+    <h2>What do you want to see?</h2>
+    <p class="lead" id="s3lead">Pick the parts you want. You can change this any time from <b>Settings</b> at the bottom of the dashboard.</p>
+    <div class="quick"><button class="btn small" id="recOnly">Recommended only</button><button class="btn small" id="allOn">Everything available</button></div>
+    <div id="featlist"></div>
+    <div class="nav"><button class="btn" id="back3">Back</button><button class="btn primary" id="go3">Next</button></div>
+  </section>
+
+  <!-- 4. Finish -->
+  <section class="card step" id="s4" hidden>
+    <h2>Ready to go</h2>
+    <p class="lead">Here is what will be set up.</p>
+    <div class="sum" id="sum"></div>
+    <label class="chk"><input type="checkbox" id="trust" checked><span><b>These are my devices</b><small id="trustsmall">Treat the devices connected right now as yours. Anything that joins later is flagged as new.</small></span></label>
+    <label class="chk" id="scwrap"><input type="checkbox" id="shortcut" checked><span><b>Put a shortcut on my desktop</b><small>One click to start the dashboard next time.</small></span></label>
+    <div class="result" id="res4" aria-live="polite" hidden></div>
+    <div class="nav"><button class="btn" id="back4">Back</button><button class="btn primary" id="save">Save and open the dashboard</button></div>
+  </section>
+  <p class="tiny" id="foot"></p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const post = async (path, body) => {
+  const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  let j = {}; try { j = await r.json(); } catch (e) { j = {ok: false, error: 'The dashboard server did not answer properly.'}; }
+  return j;
+};
+
+const S = {cfg: null, step: 1, tested: null, features: {}, minutes: 30, model: ''};
+const NAMES = ['Welcome', 'Your router', 'Features', 'Finish'];
+
+function show(n) {
+  S.step = n;
+  document.querySelectorAll('.step').forEach((el, i) => { el.hidden = i + 1 !== n; });
+  document.querySelectorAll('#steps li').forEach((li, i) => { li.className = i + 1 === n ? 'on' : i + 1 < n ? 'done' : ''; });
+  $('sub').textContent = 'Setup · ' + NAMES[n - 1];
+  window.scrollTo(0, 0);
+}
+
+// ---------- 1 + 2: router ----------
+function invalidate() {  // any edit after a successful test means it must be tested again
+  S.tested = null; $('go2').disabled = true;
+}
+['url', 'user', 'pw'].forEach(id => $(id).addEventListener('input', invalidate));
+$('showpw').onclick = () => { const p = $('pw'); const h = p.type === 'password'; p.type = h ? 'text' : 'password'; $('showpw').textContent = h ? 'Hide' : 'Show'; };
+$('go1').onclick = () => show(2);
+$('back2').onclick = () => show(1);
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('test').click(); });
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('test').click(); });
+
+const TIPS = {
+  unreachable: ['Check the address: it is the one in your browser when you open the router page (often 192.168.1.1 or 192.168.0.1).',
+                'Make sure this PC is connected to that router (Wi-Fi or cable), not to a different network or a VPN.',
+                'Try opening the address in your browser: if it does not load there either, the address is wrong.'],
+  login: ['Look at the sticker on the router for the username and password, or use the ones you set yourself.',
+          'Many Huawei routers use "admin" or "telecomadmin" as the username.',
+          'Wait for the router to be free: only one person can be logged in to it at a time. Close its admin page in any browser tab.'],
+  tls: ['Try the address with http:// in front, for example http://192.168.1.1'],
+  address: [], wait: [], 'not-huawei': [], cert: [], other: []
+};
+
+async function testConn() {
+  const res = $('res');
+  res.hidden = false; res.className = 'result';
+  res.innerHTML = '<span class="spin"></span>Logging in to your router and checking what it can show…';
+  $('test').disabled = true; $('go2').disabled = true;
+  const r = await post('/api/setup/test', {url: $('url').value, username: $('user').value || 'admin', password: $('pw').value});
+  $('test').disabled = false;
+  if (r.ok) {
+    S.tested = {url: r.url, user: $('user').value || 'admin', res: r};
+    S.model = r.model || '';
+    const n = Object.values(r.features).filter(f => f.ok).length;
+    res.className = 'result ok';
+    res.innerHTML = `<b>✓ Connected${r.model ? ' to ' + esc(r.model) : ''}.</b> Found ${r.device_count} device${r.device_count === 1 ? '' : 's'} on your network and ${n} of ${Object.keys(r.features).length} dashboard features this router supports.`
+      + (r.model ? '' : '<ul><li>The router logged in, but did not say what model it is, so some features may not work.</li></ul>');
+    $('go2').disabled = false;
+    return;
+  }
+  const tips = (TIPS[r.kind] || []).map(t => `<li>${esc(t)}</li>`).join('');
+  res.className = 'result bad';
+  res.innerHTML = `<b>Couldn't connect.</b> ${esc(r.error || 'Unknown problem.')}` + (tips ? `<ul>${tips}</ul>` : '')
+    + (r.kind === 'cert' ? '<div class="acts"><button class="btn small" id="forget">I replaced my router: forget the old certificate</button></div>' : '');
+  const f = $('forget');
+  if (f) f.onclick = async () => { await post('/api/setup/forget-cert', {url: $('url').value}); testConn(); };
+}
+$('test').onclick = testConn;
+
+// ---------- 3: features ----------
+function dailyGB(min) { return (65 * 1440 / min / 1000).toFixed(1); }
+function renderFeatures() {
+  const det = S.tested ? S.tested.res.features : {};
+  const groups = [['core', 'Always on'], ['recommended', 'Recommended'], ['optional', 'Optional']];
+  let html = '';
+  for (const [g, title] of groups) {
+    const list = S.cfg.feature_list.filter(f => f.group === g);
+    if (!list.length) continue;
+    html += `<div class="grp">${title}</div>`;
+    for (const f of list) {
+      const d = det[f.id], supported = !d || d.ok, locked = !!f.required;
+      const on = locked || (supported && !!S.features[f.id]);
+      const why = !supported ? `<span class="why">Not available on your router: ${esc(d.why)}</span>` : '';
+      const note = f.note ? `<span class="fn">${esc(f.note)}</span>` : (f.needs && supported ? '' : '');
+      const sel = f.id === 'speedtest' ? `<select id="mins" ${on ? '' : 'disabled'} aria-label="How often">${S.cfg.speedtest_choices.map(m =>
+          `<option value="${m}" ${m === S.minutes ? 'selected' : ''}>Every ${m < 60 ? m + ' minutes' : (m / 60) + (m === 60 ? ' hour' : ' hours')} (about ${dailyGB(m)} GB a day)</option>`).join('')}</select>` : '';
+      html += `<label class="feat ${locked ? 'locked' : ''} ${supported ? '' : 'off'}">
+        <input type="checkbox" data-id="${f.id}" ${on ? 'checked' : ''} ${locked || !supported ? 'disabled' : ''}><span class="sw"></span>
+        <span><b>${esc(f.title)}</b><span class="fd">${esc(f.desc)}</span>${note}${why}${sel}</span></label>`;
+    }
+  }
+  $('featlist').innerHTML = html;
+  $('featlist').querySelectorAll('input[data-id]').forEach(cb => cb.addEventListener('change', () => {
+    S.features[cb.dataset.id] = cb.checked;
+    if (cb.dataset.id === 'speedtest') $('mins').disabled = !cb.checked;
+  }));
+  const m = $('mins'); if (m) m.addEventListener('change', () => { S.minutes = +m.value; });
+}
+function preset(kind) {
+  for (const f of S.cfg.feature_list) {
+    const d = S.tested && S.tested.res.features[f.id];
+    S.features[f.id] = !!f.required || ((!d || d.ok) && (kind === 'all' ? true : f.group !== 'optional' || f.default && f.id !== 'speedtest'));
+  }
+  if (kind === 'rec') S.features.speedtest = false;
+  renderFeatures();
+}
+$('recOnly').onclick = () => preset('rec');
+$('allOn').onclick = () => preset('all');
+$('go2').onclick = () => { renderFeatures(); show(3); };
+$('back3').onclick = () => show(2);
+$('go3').onclick = () => { renderSummary(); show(4); };
+
+// ---------- 4: finish ----------
+function renderSummary() {
+  const on = S.cfg.feature_list.filter(f => S.features[f.id]);
+  const rows = [['Router', esc(S.tested.url) + (S.model ? ' (' + esc(S.model) + ')' : '')], ['Login', esc(S.tested.user)],
+                ['Features', on.map(f => esc(f.title)).join(', ')]];
+  if (S.features.speedtest) rows.push(['Speed tests', `every ${S.minutes} min (about ${dailyGB(S.minutes)} GB a day)`]);
+  $('sum').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  const n = S.tested.res.device_count;
+  $('trustsmall').textContent = `Treat the ${n} device${n === 1 ? '' : 's'} connected right now as yours. Anything that joins later is flagged as new.`;
+}
+$('back4').onclick = () => show(3);
+$('save').onclick = async () => {
+  const res = $('res4'); res.hidden = false; res.className = 'result';
+  res.innerHTML = '<span class="spin"></span>Saving and starting…';
+  $('save').disabled = true;
+  const r = await post('/api/setup/save', {url: S.tested.url, username: S.tested.user, password: $('pw').value,
+    features: S.features, speedtest_minutes: S.minutes, trust_current: $('trust').checked, desktop_shortcut: $('shortcut').checked && S.cfg.is_windows});
+  if (!r.ok) { res.className = 'result bad'; res.innerHTML = `<b>Couldn't save.</b> ${esc(r.error || 'Unknown problem.')}`; $('save').disabled = false; return; }
+  $('pw').value = '';
+  res.className = 'result ok';
+  res.innerHTML = '<b>✓ All set.</b> Opening your dashboard…'
+    + (r.shortcut === false ? `<ul><li>The desktop shortcut could not be created (${esc(r.shortcut_error || 'unknown reason')}). You can still start the dashboard with <i>Start Dashboard.cmd</i>.</li></ul>` : '');
+  setTimeout(() => { location.href = '/'; }, 1600);
+};
+
+// ---------- start ----------
+(async function init() {
+  try {
+    S.cfg = await (await fetch('/api/config')).json();
+  } catch (e) {
+    document.querySelector('.wrap').innerHTML = '<div class="card"><h2>The dashboard server is not running</h2><p class="lead">Start it with <i>Start Dashboard.cmd</i>, then reload this page.</p></div>';
+    return;
+  }
+  const c = S.cfg;
+  S.features = Object.assign({}, c.features); S.minutes = c.speedtest_minutes;
+  $('url').value = c.router_url ? c.router_url.replace(/^https:\/\//, '').replace(/:443$/, '') : (c.gateway || '');
+  if (c.router_url && !/^https:/.test(c.router_url)) $('url').value = c.router_url;
+  $('user').value = c.username || 'admin';
+  $('urlhint').textContent = c.gateway ? `We found your router at ${c.gateway}. This is the address your PC uses to reach the internet.` : "We couldn't detect your router's address. It is usually 192.168.1.1 or 192.168.0.1.";
+  if (c.has_password) $('pwhint').textContent = 'Leave blank to keep the saved password.';
+  if (!c.is_windows) { $('scwrap').hidden = true; }
+  if (c.configured) {
+    $('sub').textContent = 'Settings';
+    $('s1').querySelector('h2').textContent = 'Change your settings';
+    $('s1').querySelector('.lead').textContent = "You're already set up. Walk through the steps to change the router login or choose different features. The dashboard restarts when you save.";
+    $('go1').textContent = 'Continue';
+    $('foot').innerHTML = '<a href="/" style="color:var(--ink-2)">Back to the dashboard</a>';
+  }
+  show(1);
+})();
+</script>
+</body>
+</html>
