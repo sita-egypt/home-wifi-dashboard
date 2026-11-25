@@ -536,6 +536,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_json({"ok": False, "error": "Something went wrong: %s" % type(e).__name__}, 500)
 
 
+class DashboardServer(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    # On Windows, address reuse lets a second copy bind the same port silently (two servers then fight over the
+    # router's single login), so it is off there and a second start fails cleanly and opens the running one.
+    allow_reuse_address = os.name != "nt"
+
+
 def start_demo():
     """A pretend router, a temporary data folder and every feature on (except the ones that need the internet)."""
     import mock_router
@@ -567,7 +574,7 @@ def main():
     port = args.port or cfg["port"]
     Handler.port = port
     try:
-        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        httpd = DashboardServer(("127.0.0.1", port), Handler)
     except OSError as e:
         try:  # maybe it is already running: just open it
             urllib.request.urlopen("http://127.0.0.1:%d/api/config" % port, timeout=2).read()
